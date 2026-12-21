@@ -47,21 +47,23 @@ jobs:
         run: |
           set -eu
           umask 077
-          mkdir -p app/src/main/res/raw "$HOME/.android"
+          mkdir -p app/src/main/res/raw
           printf '%s' "${FIREBASE:?Falta GOOGLE_SERVICES_JSON_B64}" | base64 -d > app/google-services.json
           printf '%s' "${TMDB:?Falta TMDB_READ_TOKEN_B64}" | base64 -d > app/src/main/res/raw/tmdb_api_read_token.txt
-          printf '%s' "${KEYSTORE:?Falta SLEEPOVER_KEYSTORE_B64}" | base64 -d > "$HOME/.android/debug.keystore"
+          printf '%s' "${KEYSTORE:?Falta SLEEPOVER_KEYSTORE_B64}" | base64 -d > "$RUNNER_TEMP/sleepover.keystore"
 
       - name: Compilar APK de debug
         env:
           ORG_GRADLE_PROJECT_OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
+          SLEEPOVER_CI_KEYSTORE: ${{ runner.temp }}/sleepover.keystore
         run: ./gradlew --no-daemon --no-configuration-cache :app:assembleDebug
 
       - name: Verificar assinatura e nomear APK
         id: apk
         run: |
           dir=app/build/outputs/apk/debug
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$dir/app-debug.apk"
+          certs=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$dir/app-debug.apk")
+          grep -Fxq 'Signer #1 certificate SHA-256 digest: e37ec70c0f9fffca28c1f18515bfaf20bdb83bdef6c87e45a12ba370e66119a3' <<< "$certs"
           version=$(jq -er '.elements[0].versionName' "$dir/output-metadata.json")
           name="Sleepover-$version-${GITHUB_SHA:0:7}"
           cp "$dir/app-debug.apk" "$name.apk"
