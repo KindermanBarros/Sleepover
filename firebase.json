@@ -1,0 +1,13 @@
+{
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Sleepover",
+        "supportEmail": "kindbarros@gmail.com",
+        "authorizedRedirectUris": ["https://sleepover-kinderman.firebaseapp.com/__/auth/handler"]
+      }
+    }
+  },
+  "firestore": { "rules": "firestore.rules" },
+  "emulators": { "auth": { "port": 9099 }, "firestore": { "port": 8184 }, "ui": { "enabled": false } }
+}

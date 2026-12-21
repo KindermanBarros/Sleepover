@@ -1,0 +1,68 @@
+rules_version = '2';
+// Profiles contain a display name and optional compressed photo.
+// seen contains watched targets. revision guards undo against concurrent changes.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function google() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == "google.com";
+    }
+    function owner() {
+      return google() && request.auth.token.email == "kindbarros@gmail.com";
+    }
+    function member() {
+      return owner() || (google() && request.auth.token.email == "lyndsaym49@gmail.com");
+    }
+    function validProfile(d) {
+      return d.keys().hasOnly(["name","photo"]) && d.name is string
+        && d.name.size() > 0 && d.name.size() <= 40
+        && d.photo is string && d.photo.size() <= 87400;
+    }
+    match /personas/{id} {
+      allow read: if owner();
+      allow create, update: if owner() && validProfile(request.resource.data);
+    }
+    match /duplas/{id} {
+      allow read: if member();
+      allow create, update: if owner() && validProfile(request.resource.data)
+        && getAfter(/databases/$(database)/documents/personas/$(id)).data == request.resource.data;
+    }
+    function validEntry(d) {
+      return d.keys().hasOnly(["work","persona","summary","seen","last","revision","updated","caught"])
+        && d.work is string && d.work.matches('(tv|movie)_[0-9]{1,12}')
+        && d.persona is string && d.persona.size() <= 40
+        && d.summary is string && d.summary.size() <= 12000
+        && d.seen is map && d.seen.size() <= 10000
+        && d.revision is int && d.revision >= 0
+        && d.caught is string && d.caught.size() <= 10
+        && d.updated == request.time;
+    }
+    function initial(d) {
+      return validEntry(d) && d.seen.size() == 0 && d.revision == 0 && !("last" in d) && d.caught == "";
+    }
+    function change(old, d) {
+      let target = d.last;
+      return validEntry(d) && target is string
+        && (d.work.matches('movie_.*') ? target == "film" : target.matches('ep_[0-9]{1,12}'))
+        && d.revision == old.get("revision", 0) + 1
+        && d.diff(old).affectedKeys().hasOnly(["seen","last","updated","caught","revision"])
+        && d.seen.diff(old.seen).affectedKeys().hasOnly([target])
+        && (target in old.seen ? !(target in d.seen) : d.seen[target] == true);
+    }
+    match /juntas/{id} {
+      allow read: if member();
+      allow create: if member() && initial(request.resource.data)
+        && request.resource.data.persona.matches('[a-zA-Z0-9_-]{1,40}')
+        && id == request.resource.data.persona + "__" + request.resource.data.work
+        && existsAfter(/databases/$(database)/documents/duplas/$(request.resource.data.persona));
+      allow update: if member() && change(resource.data, request.resource.data);
+    }
+    match /privado/{uid}/entradas/{id} {
+      function mine() { return member() && request.auth.uid == uid; }
+      allow read: if mine();
+      allow create: if mine() && initial(request.resource.data)
+        && id == request.resource.data.work && request.resource.data.persona == "";
+      allow update: if mine() && change(resource.data, request.resource.data);
+    }
+  }
+}
