@@ -1,0 +1,76 @@
+name: Gerar APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'core/**'
+      - 'feature/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - gradle.properties
+      - gradlew
+      - .github/workflows/apk.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Preparar SDK Android
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0"
+
+      - name: Restaurar configuração e assinatura
+        env:
+          FIREBASE: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+          TMDB: ${{ secrets.TMDB_READ_TOKEN_B64 }}
+          KEYSTORE: ${{ secrets.SLEEPOVER_KEYSTORE_B64 }}
+        run: |
+          set -eu
+          umask 077
+          mkdir -p app/src/main/res/raw "$HOME/.android"
+          printf '%s' "${FIREBASE:?Falta GOOGLE_SERVICES_JSON_B64}" | base64 -d > app/google-services.json
+          printf '%s' "${TMDB:?Falta TMDB_READ_TOKEN_B64}" | base64 -d > app/src/main/res/raw/tmdb_api_read_token.txt
+          printf '%s' "${KEYSTORE:?Falta SLEEPOVER_KEYSTORE_B64}" | base64 -d > "$HOME/.android/debug.keystore"
+
+      - name: Compilar APK de debug
+        env:
+          ORG_GRADLE_PROJECT_OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
+        run: ./gradlew --no-daemon --no-configuration-cache :app:assembleDebug
+
+      - name: Verificar assinatura e nomear APK
+        id: apk
+        run: |
+          dir=app/build/outputs/apk/debug
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$dir/app-debug.apk"
+          version=$(jq -er '.elements[0].versionName' "$dir/output-metadata.json")
+          name="Sleepover-$version-${GITHUB_SHA:0:7}"
+          cp "$dir/app-debug.apk" "$name.apk"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Disponibilizar APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.apk.outputs.name }}.apk
+          if-no-files-found: error
+          retention-days: 7
+          archive: false

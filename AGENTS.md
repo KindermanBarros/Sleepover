@@ -117,6 +117,12 @@ firebase emulators:exec --only firestore --project demo-sleepover "node rules-te
 
 On macOS or Linux, use `./gradlew`.
 
+### Gerar APK no GitHub
+
+Em **Actions → Gerar APK → Run workflow**, selecione `main`. Alterações no código Android, no Gradle e no próprio workflow em `main` também disparam a compilação. Baixe o APK de debug em **Artifacts** na execução concluída. O arquivo fica disponível por 7 dias. Compartilhe somente com as duas contas do projeto, pois o APK contém recursos de configuração e o token de leitura do catálogo.
+
+O workflow usa os Secrets `GOOGLE_SERVICES_JSON_B64`, `TMDB_READ_TOKEN_B64` e `SLEEPOVER_KEYSTORE_B64`, cada um com o conteúdo do arquivo correspondente codificado em Base64. O Secret opcional `OMDB_API_KEY` recebe o valor original. Mantenha a chave de assinatura da CI fora do Git, com cópia segura e certificado cadastrado no Firebase. Preserve essa chave entre builds para permitir atualizações. A troca da assinatura local para a da CI exige desinstalar o APK local uma vez. Confira a sincronização das listas antes de desinstalar.
+
 ### Verificar as permissões pelo SDK Android
 
 Use um emulador Android API 36 ou superior. Inicie `firebase emulators:start --only auth,firestore --project demo-sleepover` em outro terminal. O teste usa uma instância Firebase separada e exige o argumento `firebaseEmulators`. As portas abaixo encaminham o tráfego para os serviços locais.
