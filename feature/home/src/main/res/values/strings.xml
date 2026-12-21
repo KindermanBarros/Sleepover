@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_language">Idioma dos títulos e capas</string>
+    <string name="portuguese">Português (Brasil)</string>
+    <string name="english">Inglês</string>
+    <string name="sign_in">Entrar com Google</string>
+    <string name="signing_in">Entrando…</string>
+</resources>
