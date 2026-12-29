@@ -15,7 +15,7 @@ on:
       - .github/workflows/apk.yml
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -69,10 +69,10 @@ jobs:
           cp "$dir/app-debug.apk" "$name.apk"
           echo "name=$name" >> "$GITHUB_OUTPUT"
 
-      - name: Disponibilizar APK
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          path: ${{ steps.apk.outputs.name }}.apk
-          if-no-files-found: error
-          retention-days: 7
-          archive: false
+      - name: Criar rascunho com APK verificado
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_NAME: ${{ steps.apk.outputs.name }}
+        run: |
+          gh release create "sleepover-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --draft \
+            --target "$GITHUB_SHA" --title "$APK_NAME" --notes "Build $GITHUB_RUN_NUMBER" "$APK_NAME.apk"
