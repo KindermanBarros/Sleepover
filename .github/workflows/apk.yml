@@ -13,6 +13,7 @@ on:
       - gradle.properties
       - gradlew
       - .github/workflows/apk.yml
+      - .github/restore-private.mjs
 
 permissions:
   contents: write
@@ -23,6 +24,7 @@ concurrency:
 
 jobs:
   apk:
+    environment: private-apk
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -52,11 +54,21 @@ jobs:
           printf '%s' "${TMDB:?Falta TMDB_READ_TOKEN_B64}" | base64 -d > app/src/main/res/raw/tmdb_api_read_token.txt
           printf '%s' "${KEYSTORE:?Falta SLEEPOVER_KEYSTORE_B64}" | base64 -d > "$RUNNER_TEMP/sleepover.keystore"
 
+      - name: Restore private APK inputs
+        env:
+          PRIVATE_BUILD_INPUT: ${{ secrets.PRIVATE_BUILD_INPUT }}
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/restore-private.mjs
+
       - name: Compilar APK de debug
         env:
           ORG_GRADLE_PROJECT_OMDB_API_KEY: ${{ secrets.OMDB_API_KEY }}
           SLEEPOVER_CI_KEYSTORE: ${{ runner.temp }}/sleepover.keystore
-        run: ./gradlew --no-daemon --no-configuration-cache :app:assembleDebug
+        run: |
+          if ! ./gradlew --no-daemon --no-build-cache --no-configuration-cache :app:assembleDebug >/dev/null 2>&1; then
+            echo "::error::Falha no build privado. Saída do compilador omitida por privacidade."
+            exit 1
+          fi
 
       - name: Verificar assinatura e nomear APK
         id: apk

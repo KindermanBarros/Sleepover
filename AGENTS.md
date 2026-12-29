@@ -121,6 +121,8 @@ On macOS or Linux, use `./gradlew`.
 
 Em **Actions → Gerar APK → Run workflow**, selecione `main`. Alterações no código Android, no Gradle e no próprio workflow em `main` também disparam a compilação. Baixe o APK de debug em **Releases**, no rascunho da compilação. Mantenha o rascunho sem publicar. Compartilhe somente com as duas contas do projeto, pois o APK contém recursos de configuração e o token de leitura do catálogo.
 
+O ambiente `private-apk` da branch `main` guarda `PRIVATE_BUILD_INPUT`. O CI usa esse segredo para abrir o pacote do rascunho “CI · Dados privados criptografados”. Não publique nem exclua esse rascunho. Se a restauração falhar, a compilação pessoal é interrompida. As regras do Firestore no Git são de demonstração e não devem ser implantadas no projeto pessoal.
+
 O workflow usa os Secrets `GOOGLE_SERVICES_JSON_B64`, `TMDB_READ_TOKEN_B64` e `SLEEPOVER_KEYSTORE_B64`, cada um com o conteúdo do arquivo correspondente codificado em Base64. O Secret opcional `OMDB_API_KEY` recebe o valor original. Mantenha a chave de assinatura da CI fora do Git, com cópia segura e certificado cadastrado no Firebase. Preserve essa chave entre builds para permitir atualizações. A troca da assinatura local para a da CI exige desinstalar o APK local uma vez. Confira a sincronização das listas antes de desinstalar.
 
 ### Verificar as permissões pelo SDK Android
